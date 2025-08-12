@@ -1,0 +1,297 @@
+# MkDocs configuration for Backstage TechDocs
+site_name: Critter Analytics Documentation
+site_description: High-performance analytics export library for Wolverine/Marten applications
+site_author: Analytics Team
+site_url: https://analytics.docs.example.com
+repo_url: https://github.com/yourorg/wolverine-marten-analytics
+repo_name: wolverine-marten-analytics
+edit_uri: edit/main/docs/
+
+# Copyright
+copyright: Copyright &copy; 2024 - Critter Analytics
+
+# Theme configuration
+theme:
+  name: material
+  language: en
+  
+  # Color scheme
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: blue
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  
+  # Font configuration
+  font:
+    text: Roboto
+    code: Roboto Mono
+  
+  # Features
+  features:
+    - announce.dismiss
+    - content.action.edit
+    - content.action.view
+    - content.code.annotate
+    - content.code.copy
+    - content.tabs.link
+    - content.tooltips
+    - header.autohide
+    - navigation.expand
+    - navigation.footer
+    - navigation.indexes
+    - navigation.instant
+    - navigation.prune
+    - navigation.sections
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.top
+    - navigation.tracking
+    - search.highlight
+    - search.share
+    - search.suggest
+    - toc.follow
+    - toc.integrate
+  
+  # Icons
+  icon:
+    logo: material/chart-line
+    repo: fontawesome/brands/github
+    edit: material/pencil
+    view: material/eye
+    admonition:
+      note: material/note-text
+      abstract: material/text-subject
+      info: material/information
+      tip: material/lightbulb
+      success: material/check-bold
+      question: material/help-circle
+      warning: material/alert
+      failure: material/close
+      danger: material/lightning-bolt
+      bug: material/bug
+      example: material/test-tube
+      quote: material/format-quote
+
+# Navigation structure
+nav:
+  - Home:
+    - index.md
+    - Quick Start: quickstart.md
+    - What's New: changelog.md
+  
+  - Getting Started:
+    - Installation: getting-started/installation.md
+    - Basic Setup: getting-started/basic-setup.md
+    - First Export: getting-started/first-export.md
+    - Migration from Task.Run: getting-started/migration.md
+  
+  - Architecture:
+    - Overview: architecture.md
+    - Wolverine Native Design: architecture/wolverine-native.md
+    - Components: architecture/components.md
+    - Data Flow: architecture/data-flow.md
+    - Performance: architecture/performance.md
+  
+  - Configuration:
+    - Overview: configuration.md
+    - Service Registration: configuration/service-registration.md
+    - Real-time Export: configuration/realtime-export.md
+    - Storage Providers: configuration/storage.md
+    - Scheduling: configuration/scheduling.md
+    - Performance Tuning: configuration/performance.md
+  
+  - Deployment:
+    - Overview: deployment.md
+    - Docker: deployment/docker.md
+    - Kubernetes: deployment/kubernetes.md
+    - CronJobs: deployment/cronjobs.md
+    - Auto-scaling: deployment/scaling.md
+    - Helm Charts: deployment/helm.md
+  
+  - Operations:
+    - Monitoring: operations/monitoring.md
+    - Health Checks: operations/health-checks.md
+    - Metrics: operations/metrics.md
+    - Logging: operations/logging.md
+    - Alerting: operations/alerting.md
+  
+  - Troubleshooting:
+    - Common Issues: troubleshooting.md
+    - Performance Issues: troubleshooting/performance.md
+    - Export Failures: troubleshooting/export-failures.md
+    - Buffer Issues: troubleshooting/buffer-issues.md
+    - Debugging Tools: troubleshooting/debugging.md
+    - FAQ: troubleshooting/faq.md
+  
+  - API Reference:
+    - Core Interfaces: api/interfaces.md
+    - Side Effects: api/side-effects.md
+    - Message Handlers: api/handlers.md
+    - Projections: api/projections.md
+    - CLI Commands: api/cli.md
+  
+  - Examples:
+    - Basic Example: examples/basic.md
+    - Production Setup: examples/production.md
+    - Multi-tenant: examples/multi-tenant.md
+    - Custom Storage: examples/custom-storage.md
+    - Custom Projections: examples/custom-projections.md
+  
+  - Contributing:
+    - Development Setup: contributing/setup.md
+    - Guidelines: contributing/guidelines.md
+    - Testing: contributing/testing.md
+    - Pull Requests: contributing/pull-requests.md
+
+# Plugins
+plugins:
+  - techdocs-core
+  - search:
+      separator: '[\s\-\.]+'
+      lang:
+        - en
+  - git-revision-date-localized:
+      enable_creation_date: true
+      type: timeago
+  - minify:
+      minify_html: true
+      minify_js: true
+      minify_css: true
+  - diagrams:
+      theme: light
+      output_format: svg
+  - awesome-pages
+  - tags:
+      tags_file: tags.md
+
+# Markdown extensions
+markdown_extensions:
+  # Python Markdown
+  - abbr
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - toc:
+      permalink: true
+      toc_depth: 3
+  
+  # Python Markdown Extensions
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.betterem:
+      smart_enable: all
+  - pymdownx.caret
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.smartsymbols
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tilde
+  - pymdownx.snippets:
+      base_path: 
+        - docs/snippets
+      check_paths: true
+  - pymdownx.magiclink:
+      repo_url_shorthand: true
+      user: yourorg
+      repo: wolverine-marten-analytics
+
+# Extra configuration
+extra:
+  # Social links
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/yourorg/wolverine-marten-analytics
+    - icon: fontawesome/brands/docker
+      link: https://hub.docker.com/r/yourorg/analytics
+    - icon: fontawesome/brands/slack
+      link: https://yourorg.slack.com/channels/analytics
+  
+  # Version selector
+  version:
+    provider: mike
+    default: stable
+  
+  # Analytics (optional)
+  analytics:
+    provider: google
+    property: G-XXXXXXXXXX
+    feedback:
+      title: Was this page helpful?
+      ratings:
+        - icon: material/thumb-up-outline
+          name: This page was helpful
+          data: 1
+          note: >-
+            Thanks for your feedback!
+        - icon: material/thumb-down-outline
+          name: This page could be improved
+          data: 0
+          note: >- 
+            Thanks for your feedback! Help us improve by
+            <a href="https://github.com/yourorg/wolverine-marten-analytics/issues/new/?title=[Feedback]+{title}+-+{url}" target="_blank" rel="noopener">filing an issue</a>.
+  
+  # Feature flags
+  feature:
+    tabs: true
+    instant: true
+  
+  # Tags
+  tags:
+    Wolverine: wolverine
+    Marten: marten
+    Analytics: analytics
+    Performance: performance
+    Kubernetes: kubernetes
+    Docker: docker
+    AWS: aws
+    Azure: azure
+    GCP: gcp
+
+# Extra CSS
+extra_css:
+  - stylesheets/extra.css
+  - stylesheets/backstage.css
+
+# Extra JavaScript
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://polyfill.io/v3/polyfill.min.js?features=es6
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+  - https://unpkg.com/mermaid@10/dist/mermaid.min.js
+
+# Validation
+validation:
+  links:
+    not_found: warn
+    absolute_links: warn
+    unrecognized_links: warn

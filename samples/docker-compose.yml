@@ -1,0 +1,158 @@
+version: '3.8'
+
+services:
+  # PostgreSQL database for Marten event store
+  postgres:
+    image: postgres:15-alpine
+    container_name: analytics-postgres
+    environment:
+      POSTGRES_DB: sampleapp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - analytics-network
+
+  # MinIO for S3-compatible storage (local development)
+  minio:
+    image: minio/minio:latest
+    container_name: analytics-minio
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - analytics-network
+
+  # Sample Application
+  sampleapp:
+    build:
+      context: .
+      dockerfile: SampleApp/Dockerfile
+    container_name: analytics-sampleapp
+    environment:
+      # Database connection
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=sampleapp;Username=postgres;Password=postgres
+      
+      # Analytics configuration
+      - Analytics__StorageProvider=S3
+      - Analytics__S3__BucketName=analytics-exports
+      - Analytics__S3__Region=us-east-1
+      - Analytics__S3__ServiceURL=http://minio:9000
+      - Analytics__S3__AccessKey=minioadmin
+      - Analytics__S3__SecretKey=minioadmin123
+      - Analytics__S3__ForcePathStyle=true
+      
+      # Logging
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Serilog__MinimumLevel=Information
+      - Serilog__WriteTo__1__Name=Console
+      
+      # Application settings
+      - ASPNETCORE_URLS=http://+:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    volumes:
+      - analytics_exports:/app/analytics-exports
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+    networks:
+      - analytics-network
+    restart: unless-stopped
+
+  # Prometheus for metrics collection (optional)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: analytics-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./config/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    networks:
+      - analytics-network
+    profiles:
+      - monitoring
+
+  # Grafana for visualization (optional)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: analytics-grafana
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./config/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./config/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+    networks:
+      - analytics-network
+    profiles:
+      - monitoring
+    depends_on:
+      - prometheus
+
+  # Jaeger for distributed tracing (optional)
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    container_name: analytics-jaeger
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "14268:14268"  # Jaeger collector HTTP
+    environment:
+      - COLLECTOR_OTLP_ENABLED=true
+    networks:
+      - analytics-network
+    profiles:
+      - monitoring
+
+volumes:
+  postgres_data:
+    driver: local
+  minio_data:
+    driver: local
+  analytics_exports:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+
+networks:
+  analytics-network:
+    driver: bridge
+    name: analytics-network

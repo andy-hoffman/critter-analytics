@@ -1,0 +1,365 @@
+# KEDA ScaledObjects for event-driven analytics scaling
+# This allows the analytics processing to scale based on workload
+
+# Scaled deployment for processing buffered events
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: analytics-processor-scaler
+  namespace: analytics
+  labels:
+    app: analytics-processor
+spec:
+  scaleTargetRef:
+    name: analytics-processor
+  
+  # Scale between 1-10 replicas based on load
+  minReplicaCount: 1
+  maxReplicaCount: 10
+  
+  # Scale down gradually (30s cooldown)
+  cooldownPeriod: 30
+  
+  # Scale up quickly (10s polling)
+  pollingInterval: 10
+  
+  triggers:
+  # Scale based on Wolverine inbox message count
+  - type: postgresql
+    metadata:
+      connectionFromEnv: ConnectionStrings__DefaultConnection
+      query: |
+        SELECT COUNT(*) 
+        FROM wolverine_inbox 
+        WHERE message_type LIKE '%Analytics%' 
+        AND status = 'Incoming'
+      targetQueryValue: "5" # Scale up when 5+ messages pending
+      
+  # Scale based on buffer utilization from custom metrics
+  - type: prometheus
+    metadata:
+      serverAddress: http://prometheus:9090
+      metricName: analytics_buffer_utilization_percent
+      threshold: "75" # Scale up when buffer >75% full
+      query: |
+        avg(analytics_buffer_utilization_percent{namespace="analytics"})
+  
+  # Time-based scaling for predictable workloads
+  - type: cron
+    metadata:
+      timezone: America/New_York
+      start: "0 8 * * 1-5"  # Scale up at 8 AM weekdays
+      end: "0 18 * * 1-5"   # Scale down at 6 PM weekdays
+      desiredReplicas: "3"
+      
+  # Scale based on CloudWatch metrics (if using AWS)
+  - type: aws-cloudwatch
+    metadata:
+      # AWS region
+      region: us-east-1
+      
+      # CloudWatch metric for S3 put requests (indicates export activity)
+      metricName: NumberOfObjects
+      namespace: AWS/S3
+      dimensionName: BucketName
+      dimensionValue: analytics-data-lake
+      
+      targetValue: "100" # Scale when >100 objects per polling interval
+      
+---
+# Scaled job for batch processing during peak times
+apiVersion: keda.sh/v1alpha1
+kind: ScaledJob
+metadata:
+  name: analytics-batch-processor
+  namespace: analytics
+  labels:
+    app: analytics-batch-processor
+spec:
+  jobTargetRef:
+    template:
+      metadata:
+        labels:
+          app: analytics-batch-processor
+      spec:
+        template:
+          metadata:
+            labels:
+              app: analytics-batch-processor
+          spec:
+            restartPolicy: OnFailure
+            containers:
+            - name: batch-processor
+              image: myregistry/analytics-exporter:latest
+              imagePullPolicy: Always
+              
+              # Process buffered events in batch mode
+              args:
+                - "incremental"
+                - "--schedule"
+                - "batch-processing"
+                - "--timeout"
+                - "5m"
+              
+              envFrom:
+              - configMapRef:
+                  name: analytics-config
+              - secretRef:
+                  name: analytics-secrets
+              
+              resources:
+                requests:
+                  memory: "512Mi"
+                  cpu: "250m"
+                limits:
+                  memory: "2Gi"
+                  cpu: "1"
+            
+            serviceAccountName: analytics-exporter
+  
+  # Scaling configuration
+  maxReplicaCount: 5
+  pollingInterval: 30
+  cooldownPeriod: 60
+  
+  triggers:
+  # Scale based on high-priority message queue depth
+  - type: postgresql
+    metadata:
+      connectionFromEnv: ConnectionStrings__DefaultConnection
+      query: |
+        SELECT COUNT(*) 
+        FROM wolverine_inbox 
+        WHERE message_type = 'ProcessBufferedEvents' 
+        AND status = 'Incoming'
+        AND scheduled_time <= NOW()
+      targetValue: "10" # Create job when 10+ batch processing messages pending
+
+---
+# Horizontal Pod Autoscaler fallback (if KEDA unavailable)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: analytics-processor-hpa
+  namespace: analytics
+  labels:
+    app: analytics-processor
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: analytics-processor
+    
+  minReplicas: 1
+  maxReplicas: 8
+  
+  metrics:
+  # Scale based on CPU utilization
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+        
+  # Scale based on memory utilization  
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+        
+  # Scale based on custom metrics (if available)
+  - type: Pods
+    pods:
+      metric:
+        name: analytics_processing_rate
+      target:
+        type: AverageValue
+        averageValue: "1000" # Target 1000 events/sec per pod
+  
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60
+      policies:
+      - type: Percent
+        value: 100  # Double replicas
+        periodSeconds: 60
+      - type: Pods
+        value: 2    # Add max 2 pods
+        periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300
+      policies:
+      - type: Percent
+        value: 10   # Remove 10% of replicas
+        periodSeconds: 60
+
+---
+# Deployment for the analytics processor (target of scaling)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics-processor
+  namespace: analytics
+  labels:
+    app: analytics-processor
+spec:
+  replicas: 1 # Managed by KEDA/HPA
+  
+  selector:
+    matchLabels:
+      app: analytics-processor
+      
+  template:
+    metadata:
+      labels:
+        app: analytics-processor
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: analytics-exporter
+      
+      # Anti-affinity to spread across nodes
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values: ["analytics-processor"]
+              topologyKey: kubernetes.io/hostname
+      
+      containers:
+      - name: processor
+        image: myregistry/analytics-processor:latest
+        imagePullPolicy: Always
+        
+        # Run as a long-running service processing Wolverine messages
+        args:
+          - "service"  # Hypothetical service mode for continuous processing
+        
+        envFrom:
+        - configMapRef:
+            name: analytics-config
+        - secretRef:
+            name: analytics-secrets
+        
+        env:
+        - name: ASPNETCORE_ENVIRONMENT
+          value: "Production"
+        - name: Analytics__EnableRealTimeExport
+          value: "true"
+        - name: Wolverine__DurableScheduling__Enabled
+          value: "true"
+        
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        - name: metrics
+          containerPort: 8080
+          protocol: TCP
+        
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        
+        # Health checks
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 30
+          timeoutSeconds: 5
+          
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 5
+        
+        # Graceful shutdown
+        lifecycle:
+          preStop:
+            exec:
+              command: ["/bin/sh", "-c", "sleep 15"]
+        
+        # Volume mounts for temporary processing
+        volumeMounts:
+        - name: tmp-storage
+          mountPath: /tmp
+        - name: cache-storage
+          mountPath: /app/cache
+      
+      volumes:
+      - name: tmp-storage
+        emptyDir:
+          sizeLimit: 1Gi
+      - name: cache-storage
+        emptyDir:
+          sizeLimit: 500Mi
+      
+      # Graceful termination
+      terminationGracePeriodSeconds: 30
+
+---
+# Service for the analytics processor
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics-processor
+  namespace: analytics
+  labels:
+    app: analytics-processor
+spec:
+  selector:
+    app: analytics-processor
+    
+  ports:
+  - name: http
+    port: 80
+    targetPort: http
+    protocol: TCP
+  - name: metrics
+    port: 8080
+    targetPort: metrics
+    protocol: TCP
+    
+  type: ClusterIP
+
+---
+# ServiceMonitor for Prometheus scraping
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: analytics-processor
+  namespace: analytics
+  labels:
+    app: analytics-processor
+spec:
+  selector:
+    matchLabels:
+      app: analytics-processor
+      
+  endpoints:
+  - port: metrics
+    interval: 30s
+    path: /metrics
+    
+  namespaceSelector:
+    matchNames:
+    - analytics

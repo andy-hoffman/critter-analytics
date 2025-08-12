@@ -1,0 +1,249 @@
+/* Backstage-specific CSS overrides for TechDocs compatibility */
+
+/* Backstage TechDocs container adjustments */
+.md-container {
+  max-width: 100%;
+  padding: 0;
+}
+
+.md-main__inner {
+  margin: 0;
+  max-width: 100%;
+}
+
+.md-content {
+  max-width: 100%;
+}
+
+.md-content__inner {
+  margin: 0 2rem;
+  padding: 2rem 0;
+}
+
+/* Backstage navigation compatibility */
+.md-sidebar {
+  position: relative;
+  width: 100%;
+  float: none;
+}
+
+.md-sidebar--primary {
+  display: block;
+}
+
+.md-sidebar--secondary {
+  display: none; /* Hide TOC in Backstage as it has its own */
+}
+
+/* Backstage header adjustments */
+.md-header {
+  position: relative;
+  display: none; /* Backstage provides its own header */
+}
+
+/* Hide MkDocs search (Backstage has its own) */
+.md-search {
+  display: none;
+}
+
+/* Backstage theme compatibility */
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: var(--backstage-background-color, #121212);
+  --md-default-fg-color: var(--backstage-text-color, rgba(255, 255, 255, 0.87));
+  --md-primary-fg-color: var(--backstage-primary-color, #7c4dff);
+  --md-accent-fg-color: var(--backstage-accent-color, #ff6e40);
+}
+
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: var(--backstage-background-color, #f5f5f5);
+  --md-default-fg-color: var(--backstage-text-color, rgba(0, 0, 0, 0.87));
+  --md-primary-fg-color: var(--backstage-primary-color, #1976d2);
+  --md-accent-fg-color: var(--backstage-accent-color, #ff4081);
+}
+
+/* Backstage code block styling */
+.md-typeset pre {
+  background-color: var(--backstage-code-background, #1e1e1e);
+  border: 1px solid var(--backstage-border-color, rgba(255, 255, 255, 0.12));
+}
+
+.md-typeset code {
+  background-color: var(--backstage-inline-code-background, rgba(255, 255, 255, 0.05));
+  color: var(--backstage-code-color, #ff79c6);
+  padding: 0.1rem 0.3rem;
+  border-radius: 3px;
+}
+
+/* Backstage table compatibility */
+.md-typeset table {
+  width: 100%;
+  border-collapse: collapse;
+  background-color: var(--backstage-table-background, transparent);
+}
+
+.md-typeset table th {
+  background-color: var(--backstage-table-header-background, rgba(255, 255, 255, 0.05));
+  color: var(--backstage-table-header-color, inherit);
+  text-align: left;
+  padding: 0.75rem;
+}
+
+.md-typeset table td {
+  padding: 0.75rem;
+  border-top: 1px solid var(--backstage-border-color, rgba(255, 255, 255, 0.12));
+}
+
+/* Backstage admonition adjustments */
+.md-typeset .admonition {
+  border-radius: 4px;
+  border-left: 4px solid;
+  margin: 1.5rem 0;
+}
+
+.md-typeset .admonition.note {
+  border-left-color: var(--backstage-info-color, #2196f3);
+  background-color: var(--backstage-info-background, rgba(33, 150, 243, 0.1));
+}
+
+.md-typeset .admonition.warning {
+  border-left-color: var(--backstage-warning-color, #ff9800);
+  background-color: var(--backstage-warning-background, rgba(255, 152, 0, 0.1));
+}
+
+.md-typeset .admonition.danger {
+  border-left-color: var(--backstage-error-color, #f44336);
+  background-color: var(--backstage-error-background, rgba(244, 67, 54, 0.1));
+}
+
+.md-typeset .admonition.success {
+  border-left-color: var(--backstage-success-color, #4caf50);
+  background-color: var(--backstage-success-background, rgba(76, 175, 80, 0.1));
+}
+
+/* Backstage link styling */
+.md-typeset a {
+  color: var(--backstage-link-color, #40a9ff);
+  text-decoration: none;
+}
+
+.md-typeset a:hover {
+  color: var(--backstage-link-hover-color, #69c0ff);
+  text-decoration: underline;
+}
+
+/* Backstage navigation tree */
+.md-nav__item {
+  padding: 0;
+  margin: 0;
+}
+
+.md-nav__link {
+  display: block;
+  padding: 0.5rem 1rem;
+  color: var(--backstage-nav-color, inherit);
+  transition: background-color 0.2s ease;
+}
+
+.md-nav__link:hover {
+  background-color: var(--backstage-nav-hover-background, rgba(255, 255, 255, 0.05));
+}
+
+.md-nav__item--active > .md-nav__link {
+  background-color: var(--backstage-nav-active-background, rgba(255, 255, 255, 0.1));
+  color: var(--backstage-primary-color, #1976d2);
+  font-weight: 600;
+}
+
+/* Hide footer in Backstage */
+.md-footer {
+  display: none;
+}
+
+/* Backstage-specific responsive adjustments */
+@media screen and (max-width: 1200px) {
+  .md-sidebar--primary {
+    width: 100%;
+  }
+  
+  .md-content__inner {
+    margin: 0 1rem;
+  }
+}
+
+/* Backstage print styles */
+@media print {
+  .md-typeset {
+    font-size: 12pt;
+  }
+  
+  .md-typeset pre,
+  .md-typeset code {
+    background-color: #f5f5f5 !important;
+    color: #000 !important;
+  }
+}
+
+/* Backstage diagram compatibility */
+.mermaid,
+.plantuml {
+  background-color: var(--backstage-diagram-background, white);
+  padding: 1rem;
+  border-radius: 4px;
+  margin: 1.5rem 0;
+}
+
+/* Dark mode specific adjustments for diagrams */
+[data-md-color-scheme="slate"] .mermaid,
+[data-md-color-scheme="slate"] .plantuml {
+  filter: invert(0.9) hue-rotate(180deg);
+}
+
+/* Backstage tabs compatibility */
+.md-typeset .tabbed-set {
+  border: 1px solid var(--backstage-border-color, rgba(255, 255, 255, 0.12));
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.md-typeset .tabbed-labels {
+  background-color: var(--backstage-tab-background, rgba(255, 255, 255, 0.05));
+  border-bottom: 1px solid var(--backstage-border-color, rgba(255, 255, 255, 0.12));
+}
+
+.md-typeset .tabbed-content {
+  padding: 1rem;
+}
+
+/* Custom Backstage entity badges */
+.backstage-entity-badge {
+  display: inline-block;
+  padding: 0.25rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  margin: 0 0.25rem;
+}
+
+.backstage-entity-badge.component {
+  background-color: var(--backstage-component-color, #9c27b0);
+  color: white;
+}
+
+.backstage-entity-badge.api {
+  background-color: var(--backstage-api-color, #ff9800);
+  color: white;
+}
+
+.backstage-entity-badge.system {
+  background-color: var(--backstage-system-color, #2196f3);
+  color: white;
+}
+
+/* Ensure images are responsive in Backstage */
+.md-typeset img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 1.5rem auto;
+}

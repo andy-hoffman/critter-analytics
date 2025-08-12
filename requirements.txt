@@ -1,0 +1,40 @@
+# MkDocs and required plugins for building documentation
+# These are required for both local development and Backstage TechDocs
+
+# Core MkDocs
+mkdocs>=1.5.3
+mkdocs-material>=9.5.0
+
+# Backstage TechDocs plugin (required)
+mkdocs-techdocs-core>=1.3.0
+
+# Material theme extensions
+mkdocs-material-extensions>=1.3.0
+
+# Plugins for enhanced functionality
+mkdocs-git-revision-date-localized-plugin>=1.2.0
+mkdocs-minify-plugin>=0.7.0
+mkdocs-awesome-pages-plugin>=2.9.0
+mkdocs-redirects>=1.2.0
+
+# Mermaid diagram support
+mkdocs-mermaid2-plugin>=1.1.0
+mkdocs-diagrams>=1.0.0
+
+# Search enhancements
+mkdocs-exclude-search>=0.6.0
+
+# Code highlighting
+pygments>=2.16.0
+pymdown-extensions>=10.5.0
+
+# PDF generation (optional)
+mkdocs-pdf-export-plugin>=0.5.0
+
+# Versioning support
+mike>=2.0.0
+
+# Additional utilities
+mkdocs-macros-plugin>=1.0.0
+mkdocs-include-markdown-plugin>=6.0.0
+mkdocs-snippet>=0.2.0

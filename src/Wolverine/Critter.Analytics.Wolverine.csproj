@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+    <PackageId>Critter.Analytics.Wolverine</PackageId>
+    <PackageVersion>1.0.0</PackageVersion>
+    <Authors>Critter Analytics</Authors>
+    <Description>Wolverine scheduling integration for Critter Analytics export library</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="JasperFx.Events" Version="1.7.2" />
+    <PackageReference Include="System.Drawing.Common" Version="9.0.8" />
+    <PackageReference Include="System.Threading.AccessControl" Version="9.0.8" />
+    <PackageReference Include="System.Windows.Extensions" Version="9.0.8" />
+    <PackageReference Include="WolverineFx" Version="4.9.1" />
+    <PackageReference Include="WolverineFx.Marten" Version="4.9.1" />
+    <PackageReference Include="NCrontab" Version="3.3.3" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.8" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.8" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.8" />
+    <PackageReference Include="Polly" Version="8.5.0" />
+    <PackageReference Include="System.CommandLine" Version="2.0.0-beta4.22272.1" />
+    <PackageReference Include="Parquet.Net" Version="5.1.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Core/Critter.Analytics.Core.csproj" />
+    <ProjectReference Include="../Marten/Critter.Analytics.Marten.csproj" />
+  </ItemGroup>
+
+</Project>

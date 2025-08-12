@@ -1,0 +1,307 @@
+# Backstage catalog configuration for Critter Analytics
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: wolverine-marten-analytics
+  title: Critter Analytics
+  description: High-performance analytics export library for Wolverine/Marten applications using native patterns (no Task.Run!)
+  labels:
+    language: csharp
+    framework: wolverine
+    framework: marten
+    type: library
+    team: analytics
+  tags:
+    - dotnet
+    - analytics
+    - event-sourcing
+    - wolverine
+    - marten
+    - parquet
+    - kubernetes
+    - cqrs
+  links:
+    - url: https://github.com/yourorg/wolverine-marten-analytics
+      title: GitHub Repository
+      icon: github
+    - url: https://analytics.docs.example.com
+      title: Documentation
+      icon: docs
+    - url: https://yourorg.slack.com/channels/analytics-support
+      title: Slack Support
+      icon: chat
+    - url: https://grafana.example.com/d/analytics
+      title: Grafana Dashboard
+      icon: dashboard
+  annotations:
+    # GitHub annotations
+    github.com/project-slug: yourorg/wolverine-marten-analytics
+    github.com/team-slug: yourorg/analytics-team
+    
+    # Documentation
+    backstage.io/techdocs-ref: dir:.
+    backstage.io/techdocs-builder: local
+    
+    # Kubernetes annotations
+    backstage.io/kubernetes-id: wolverine-marten-analytics
+    backstage.io/kubernetes-namespace: analytics
+    backstage.io/kubernetes-label-selector: "app=analytics-processor"
+    
+    # CI/CD
+    jenkins.io/job-full-name: analytics/wolverine-marten-analytics
+    circleci.com/project-slug: github/yourorg/wolverine-marten-analytics
+    
+    # Monitoring
+    prometheus.io/rule: "analytics_events_processed_total"
+    prometheus.io/alert: "AnalyticsBufferFull"
+    grafana.com/dashboard-selector: "analytics"
+    
+    # Dependencies
+    sonarqube.org/project-key: wolverine-marten-analytics
+    snyk.io/org-name: yourorg
+    snyk.io/project-id: analytics-library
+    
+    # AWS Resources
+    aws.amazon.com/s3-bucket: analytics-data-lake
+    aws.amazon.com/iam-role: analytics-exporter-role
+    
+    # Version and lifecycle
+    backstage.io/lifecycle: production
+    version: 1.0.0
+    
+spec:
+  type: library
+  owner: team:analytics
+  lifecycle: production
+  
+  # System this component belongs to
+  system: analytics-platform
+  
+  # Dependencies
+  dependsOn:
+    - resource:database/marten
+    - resource:message-bus/wolverine
+    - resource:storage/s3-analytics
+    - component:parquet-writer
+  
+  # What this component provides
+  providesApis:
+    - analytics-export-api
+    - analytics-query-api
+  
+  # Consumed APIs
+  consumesApis:
+    - marten-event-store-api
+    - wolverine-messaging-api
+    - aws-s3-api
+
+---
+# API definition for analytics export
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: analytics-export-api
+  title: Analytics Export API
+  description: API for exporting event-sourced data to Parquet files
+  tags:
+    - analytics
+    - export
+spec:
+  type: library
+  owner: team:analytics
+  lifecycle: production
+  definition: |
+    // Core interfaces
+    interface IEventStreamExporter {
+      ExportFull(from: DateTime, to: DateTime): Task<ExportResult>
+      ExportIncremental(from: DateTime, to: DateTime, lastSequence: long): Task<ExportResult>
+    }
+    
+    interface IAggregateExporter {
+      ExportSnapshots<T>(): Task<ExportResult>
+      ExportChanged<T>(from: DateTime, to: DateTime): Task<ExportResult>
+    }
+
+---
+# System definition
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: analytics-platform
+  title: Analytics Platform
+  description: Complete analytics and data export platform for event-sourced applications
+  tags:
+    - platform
+    - analytics
+    - data-engineering
+spec:
+  owner: team:analytics
+  domain: data-platform
+
+---
+# Team definition
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: analytics-team
+  title: Analytics Team
+  description: Team responsible for analytics infrastructure and data exports
+  tags:
+    - platform
+    - data
+spec:
+  type: team
+  profile:
+    displayName: Analytics Engineering Team
+    email: analytics@example.com
+    picture: https://avatars.example.com/team/analytics
+  parent: engineering
+  children: []
+  members:
+    - user:john.doe
+    - user:jane.smith
+
+---
+# Resource definitions
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: database/marten
+  title: Marten Event Store Database
+  description: PostgreSQL database with Marten event sourcing
+  tags:
+    - database
+    - postgresql
+    - event-sourcing
+spec:
+  type: database
+  owner: team:platform
+  system: analytics-platform
+
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: storage/s3-analytics
+  title: Analytics S3 Bucket
+  description: S3 bucket for storing Parquet export files
+  tags:
+    - storage
+    - aws
+    - s3
+  annotations:
+    aws.amazon.com/bucket-name: analytics-data-lake
+    aws.amazon.com/region: us-east-1
+spec:
+  type: storage
+  owner: team:analytics
+  system: analytics-platform
+
+---
+# Documentation template
+apiVersion: backstage.io/v1alpha1
+kind: Template
+metadata:
+  name: analytics-export-template
+  title: Analytics Export Service Template
+  description: Create a new service that exports data using Critter Analytics
+  tags:
+    - analytics
+    - wolverine
+    - marten
+    - dotnet
+spec:
+  owner: team:analytics
+  type: service
+  parameters:
+    - title: Service Details
+      required:
+        - name
+        - description
+      properties:
+        name:
+          title: Name
+          type: string
+          description: Unique name for the analytics export service
+          pattern: '^([a-z][a-z0-9]*(-[a-z0-9]+)*)$'
+          ui:autofocus: true
+        description:
+          title: Description
+          type: string
+          description: What data will this service export?
+    
+    - title: Export Configuration
+      properties:
+        exportTypes:
+          title: Export Types
+          type: array
+          items:
+            type: string
+            enum:
+              - EventStreams
+              - Aggregates
+              - TimeSeries
+          default:
+            - EventStreams
+        schedule:
+          title: Export Schedule
+          type: string
+          enum:
+            - Hourly
+            - Daily
+            - Weekly
+            - Continuous
+          default: Daily
+        storage:
+          title: Storage Provider
+          type: string
+          enum:
+            - S3
+            - AzureBlob
+            - GoogleCloud
+            - LocalFiles
+          default: S3
+    
+    - title: Deployment Options
+      properties:
+        kubernetes:
+          title: Deploy to Kubernetes
+          type: boolean
+          default: true
+        scaling:
+          title: Enable Auto-scaling
+          type: boolean
+          default: true
+        monitoring:
+          title: Enable Monitoring
+          type: boolean
+          default: true
+  
+  steps:
+    - id: fetch
+      name: Fetch Base Template
+      action: fetch:template
+      input:
+        url: ./template
+        values:
+          name: ${{ parameters.name }}
+          description: ${{ parameters.description }}
+          exportTypes: ${{ parameters.exportTypes }}
+          schedule: ${{ parameters.schedule }}
+          storage: ${{ parameters.storage }}
+    
+    - id: publish
+      name: Publish to GitHub
+      action: publish:github
+      input:
+        allowedHosts:
+          - github.com
+        description: ${{ parameters.description }}
+        repoUrl: github.com?owner=yourorg&repo=${{ parameters.name }}
+    
+    - id: register
+      name: Register in Catalog
+      action: catalog:register
+      input:
+        repoContentsUrl: ${{ steps.publish.output.repoContentsUrl }}
+        catalogInfoPath: '/catalog-info.yaml'

@@ -1,0 +1,367 @@
+# Kubernetes CronJob manifests for Critter Analytics
+# These replace internal scheduling with external K8s-based scheduling
+
+# Daily Full Export - runs at 2 AM every day
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: analytics-daily-export
+  namespace: analytics
+  labels:
+    app: analytics-exporter
+    schedule-type: full
+    frequency: daily
+spec:
+  # Daily at 2 AM UTC
+  schedule: "0 2 * * *"
+  
+  # Prevent concurrent runs
+  concurrencyPolicy: Forbid
+  
+  # Keep history for debugging
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  
+  # Suspend if needed
+  suspend: false
+  
+  jobTemplate:
+    metadata:
+      labels:
+        app: analytics-exporter
+        schedule-type: full
+    spec:
+      # Clean up completed jobs after 6 hours
+      ttlSecondsAfterFinished: 21600
+      
+      # Allow 4 hours for completion
+      activeDeadlineSeconds: 14400
+      
+      # Retry failed jobs 2 times
+      backoffLimit: 2
+      
+      template:
+        metadata:
+          labels:
+            app: analytics-exporter
+            schedule-type: full
+          annotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "8080"
+        spec:
+          restartPolicy: OnFailure
+          
+          # Use high-memory node pool for full exports
+          nodeSelector:
+            workload-type: analytics
+          
+          # Tolerate analytics-specific taints
+          tolerations:
+          - key: "analytics-workload"
+            operator: "Equal"
+            value: "true"
+            effect: "NoSchedule"
+          
+          # Prefer dedicated analytics nodes
+          affinity:
+            nodeAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+              - weight: 100
+                preference:
+                  matchExpressions:
+                  - key: "node-type"
+                    operator: In
+                    values: ["analytics"]
+          
+          containers:
+          - name: analytics-exporter
+            image: myregistry/analytics-exporter:latest
+            imagePullPolicy: Always
+            
+            # CLI arguments for full export
+            args:
+              - "full"
+              - "--schedule"
+              - "daily-full"
+              - "--timeout" 
+              - "4h"
+            
+            env:
+            # Database connection
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: connection-string
+            
+            # Analytics configuration
+            - name: Analytics__EnableRealTimeExport
+              value: "false" # Disable real-time for batch jobs
+            - name: Analytics__Storage__Provider
+              value: "S3"
+            - name: Analytics__Storage__S3__Bucket
+              value: "analytics-data-lake"
+            - name: Analytics__Storage__S3__Prefix
+              value: "exports/full/"
+            - name: Analytics__Storage__S3__Region
+              value: "us-east-1"
+            
+            # AWS credentials
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: secret-access-key
+            
+            # OpenTelemetry configuration
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://jaeger-collector:14268"
+            - name: OTEL_SERVICE_NAME
+              value: "analytics-daily-export"
+            
+            resources:
+              requests:
+                memory: "1Gi"
+                cpu: "500m"
+              limits:
+                memory: "4Gi"
+                cpu: "2"
+            
+            # Health and liveness probes
+            livenessProbe:
+              exec:
+                command: ["pgrep", "-f", "dotnet"]
+              initialDelaySeconds: 60
+              periodSeconds: 30
+              timeoutSeconds: 5
+              failureThreshold: 3
+            
+            # Volume mounts for temporary storage
+            volumeMounts:
+            - name: tmp-storage
+              mountPath: /tmp
+              
+          volumes:
+          - name: tmp-storage
+            emptyDir:
+              sizeLimit: 10Gi
+          
+          # Service account for AWS access
+          serviceAccountName: analytics-exporter
+
+---
+# Hourly Incremental Export - runs every hour at 15 minutes past
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: analytics-hourly-export
+  namespace: analytics
+  labels:
+    app: analytics-exporter
+    schedule-type: incremental
+    frequency: hourly
+spec:
+  # Every hour at 15 minutes past (allows time for events to settle)
+  schedule: "15 * * * *"
+  
+  # Allow overlapping runs for incremental (they're smaller)
+  concurrencyPolicy: Allow
+  
+  successfulJobsHistoryLimit: 5
+  failedJobsHistoryLimit: 10
+  
+  jobTemplate:
+    metadata:
+      labels:
+        app: analytics-exporter
+        schedule-type: incremental
+    spec:
+      ttlSecondsAfterFinished: 3600  # Clean up after 1 hour
+      activeDeadlineSeconds: 1800    # 30 minute timeout
+      backoffLimit: 3                # Allow more retries for incremental
+      
+      template:
+        metadata:
+          labels:
+            app: analytics-exporter
+            schedule-type: incremental
+          annotations:
+            prometheus.io/scrape: "true"
+            prometheus.io/port: "8080"
+        spec:
+          restartPolicy: OnFailure
+          
+          # Can run on regular nodes
+          nodeSelector:
+            workload-type: general
+          
+          containers:
+          - name: analytics-exporter
+            image: myregistry/analytics-exporter:latest
+            imagePullPolicy: Always
+            
+            args:
+              - "incremental"
+              - "--schedule"
+              - "hourly-incremental"
+              - "--timeout"
+              - "30m"
+            
+            env:
+            # Same environment as full export but different S3 prefix
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: connection-string
+            - name: Analytics__Storage__S3__Prefix
+              value: "exports/incremental/"
+            - name: OTEL_SERVICE_NAME
+              value: "analytics-hourly-export"
+            
+            # Include all other env vars from full export...
+            envFrom:
+            - configMapRef:
+                name: analytics-config
+            - secretRef:
+                name: analytics-secrets
+            
+            resources:
+              requests:
+                memory: "256Mi"
+                cpu: "100m"
+              limits:
+                memory: "1Gi"
+                cpu: "500m"
+            
+            livenessProbe:
+              exec:
+                command: ["pgrep", "-f", "dotnet"]
+              initialDelaySeconds: 30
+              periodSeconds: 30
+          
+          serviceAccountName: analytics-exporter
+
+---
+# Health Check Job - runs every 15 minutes during business hours
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: analytics-health-check
+  namespace: analytics
+  labels:
+    app: analytics-exporter
+    schedule-type: health
+spec:
+  # Every 15 minutes from 9 AM to 5 PM EST (14:00-22:00 UTC)
+  schedule: "*/15 14-22 * * 1-5"
+  
+  concurrencyPolicy: Replace
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 5
+  
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 900   # Clean up after 15 minutes
+      activeDeadlineSeconds: 300     # 5 minute timeout
+      backoffLimit: 1
+      
+      template:
+        metadata:
+          labels:
+            app: analytics-exporter
+            schedule-type: health
+        spec:
+          restartPolicy: Never  # Health checks should not retry
+          
+          containers:
+          - name: analytics-health-checker
+            image: myregistry/analytics-exporter:latest
+            imagePullPolicy: Always
+            
+            args: ["healthcheck"]
+            
+            env:
+            - name: ConnectionStrings__DefaultConnection
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-secret
+                  key: connection-string
+            
+            envFrom:
+            - configMapRef:
+                name: analytics-config
+            
+            resources:
+              requests:
+                memory: "64Mi"
+                cpu: "50m"
+              limits:
+                memory: "128Mi"
+                cpu: "100m"
+          
+          serviceAccountName: analytics-exporter
+
+---
+# ConfigMap for shared analytics configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: analytics-config
+  namespace: analytics
+data:
+  Analytics__EnableEventStreamExport: "true"
+  Analytics__EnableAggregateExport: "true"
+  Analytics__EnableTimeSeriesExport: "true"
+  Analytics__Storage__Provider: "S3"
+  Analytics__Storage__S3__Bucket: "analytics-data-lake"
+  Analytics__Storage__S3__Region: "us-east-1"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "http://jaeger-collector:14268"
+  OTEL_RESOURCE_ATTRIBUTES: "service.namespace=analytics,deployment.environment=production"
+
+---
+# Service Account with appropriate permissions
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: analytics-exporter
+  namespace: analytics
+  annotations:
+    # AWS IAM role for service account (IRSA)
+    eks.amazonaws.com/role-arn: arn:aws:iam::ACCOUNT_ID:role/analytics-exporter-role
+
+---
+# RBAC - ClusterRole for analytics operations
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: analytics-exporter-role
+rules:
+# Allow reading ConfigMaps and Secrets
+- apiGroups: [""]
+  resources: ["configmaps", "secrets"]
+  verbs: ["get", "list"]
+# Allow updating job status
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "list", "watch", "update", "patch"]
+
+---
+# RBAC - ClusterRoleBinding
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: analytics-exporter-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: analytics-exporter-role
+subjects:
+- kind: ServiceAccount
+  name: analytics-exporter
+  namespace: analytics
